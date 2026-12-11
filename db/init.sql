@@ -22,8 +22,7 @@ CREATE TABLE lab_integrity_alerts (
     file_path        TEXT NOT NULL,
     kind             TEXT NOT NULL,
     expected_sha256  TEXT NOT NULL,
-    actual_sha256    TEXT NOT NULL,
-    UNIQUE (file_path, actual_sha256)
+    actual_sha256    TEXT NOT NULL
 );
 
 -- 修正（層4）：CMS が承認した公開ページの控え（照合と復元の基準）。CMS を通した保存のときだけ更新する。

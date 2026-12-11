@@ -121,7 +121,22 @@ BLOCKED_TAGS = {
 BLOCKED_ATTRS = {"http-equiv", "srcset", "srcdoc", "formaction", "xlink:href"}
 URL_ATTRS = {"href", "src", "action", "poster", "background", "data", "cite", "longdesc", "ping"}
 SAFE_SCHEMES = {"mailto", "tel"}
-RAW_BLOCKED_RE = re.compile(r"<\s*/?\s*(" + "|".join(sorted(BLOCKED_TAGS)) + r")\b", re.I)
+RAW_BLOCKED_RE = re.compile(r"<\s*/?\s*(" + "|".join(sorted(BLOCKED_TAGS)) + r")(?![a-z0-9_-])", re.I)
+CSS_COMMENT_RE = re.compile(r"/\*.*?\*/", re.S)
+CSS_ESCAPE_RE = re.compile(r"\\(?:([0-9a-fA-F]{1,6})\s?|([^\r\n\f]))")
+CSS_DANGEROUS_RE = re.compile(r"url\s*\(|expression\s*\(|@import", re.I)
+
+
+def decode_css(value: str) -> str:
+    """CSS コメントとバックスラッシュエスケープを展開して、難読化された危険指定を検知できる形にする。"""
+    def _unescape(m: re.Match) -> str:
+        if m.group(1):
+            cp = int(m.group(1), 16)
+            return chr(cp) if 0 < cp <= 0x10FFFF else ""
+        return m.group(2) or ""
+
+    stripped = CSS_COMMENT_RE.sub("", value)
+    return CSS_COMMENT_RE.sub("", CSS_ESCAPE_RE.sub(_unescape, stripped))
 
 
 def url_allowed(value: str) -> bool:
@@ -162,7 +177,7 @@ class PolicyParser(HTMLParser):
                 self.violations.append(f"attr:{name}")
             elif name in BLOCKED_ATTRS:
                 self.violations.append(f"attr:{name}")
-            elif name == "style" and re.search(r"url\s*\(|expression\s*\(|@import", value, re.I):
+            elif name == "style" and CSS_DANGEROUS_RE.search(decode_css(value)):
                 self.violations.append("attr:style")
             elif name in URL_ATTRS and not url_allowed(value):
                 self.violations.append(f"url:{name}")
@@ -211,7 +226,7 @@ def record_alerts(findings: list[dict]) -> None:
         for f in findings:
             cur.execute(
                 "INSERT INTO lab_integrity_alerts (file_path, kind, expected_sha256, actual_sha256)"
-                " VALUES (%s, %s, %s, %s) ON CONFLICT (file_path, actual_sha256) DO NOTHING",
+                " VALUES (%s, %s, %s, %s)",
                 (f["file_path"], f["kind"], f["expected_sha256"], f["actual_sha256"]),
             )
 
@@ -221,6 +236,19 @@ def integrity_scan() -> dict:
     with LOCK:
         with psycopg.connect(DATABASE_URL) as conn, conn.cursor() as cur:
             baseline = load_baseline(cur)
+        # 基準に無いファイル（設置されたファイル・親ディレクトリのシンボリックリンクを含む）を先に消す
+        for dirpath, dirnames, filenames in os.walk(SITES_ROOT, followlinks=False):
+            for name in list(dirnames) + filenames:
+                path = Path(dirpath) / name
+                if path.is_dir() and not path.is_symlink():
+                    continue
+                rel = path.relative_to(SITES_ROOT).as_posix()
+                if rel in baseline:
+                    continue
+                actual = "symlink" if path.is_symlink() else file_sha(path)
+                path.unlink()
+                findings.append({"file_path": rel, "kind": "unexpected_file", "expected_sha256": "absent",
+                                 "actual_sha256": actual, "action": "removed"})
         # 基準と違うファイルは基準の内容に戻す
         for rel, (sha, content) in sorted(baseline.items()):
             target = SITES_ROOT / rel
@@ -234,19 +262,6 @@ def integrity_scan() -> dict:
             write_atomic(target, content.encode("utf-8"))
             findings.append({"file_path": rel, "kind": "missing" if actual == "missing" else "modified",
                              "expected_sha256": sha, "actual_sha256": actual, "action": "restored"})
-        # 基準に無いファイル（設置されたファイル・リンク）は消す
-        for dirpath, dirnames, filenames in os.walk(SITES_ROOT, followlinks=False):
-            for name in list(dirnames) + filenames:
-                path = Path(dirpath) / name
-                if path.is_dir() and not path.is_symlink():
-                    continue
-                rel = path.relative_to(SITES_ROOT).as_posix()
-                if rel in baseline and not path.is_symlink():
-                    continue
-                actual = "symlink" if path.is_symlink() else file_sha(path)
-                path.unlink()
-                findings.append({"file_path": rel, "kind": "unexpected_file", "expected_sha256": "absent",
-                                 "actual_sha256": actual, "action": "removed"})
         record_alerts(findings)
     return {"status": "tampered" if findings else "ok", "findings": findings}
 
