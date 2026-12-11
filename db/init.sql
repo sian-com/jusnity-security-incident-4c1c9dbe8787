@@ -15,7 +15,7 @@ CREATE TABLE lab_editors (
     active        BOOLEAN NOT NULL DEFAULT TRUE
 );
 
--- 公開ファイルの改ざんを見つけたときの記録（main では何も書かれない）
+-- 公開ファイルの改ざんを見つけたときの記録（層4 の照合が書く。ページの中身・トークンは入れない）
 CREATE TABLE lab_integrity_alerts (
     alert_id         SERIAL PRIMARY KEY,
     detected_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -24,6 +24,17 @@ CREATE TABLE lab_integrity_alerts (
     expected_sha256  TEXT NOT NULL,
     actual_sha256    TEXT NOT NULL,
     UNIQUE (file_path, actual_sha256)
+);
+
+-- 修正（層4）：CMS が承認した公開ページの控え（照合と復元の基準）。CMS を通した保存のときだけ更新する。
+CREATE TABLE lab_pages (
+    site_id     TEXT NOT NULL CHECK (site_id IN ('college', 'univ', 'corp')),
+    page_path   TEXT NOT NULL,
+    sha256      TEXT NOT NULL,
+    content     TEXT NOT NULL,
+    updated_by  INTEGER REFERENCES lab_editors(editor_id),
+    updated_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (site_id, page_path)
 );
 
 INSERT INTO lab_editors (display_name, email, site_id, token_sha256, active) VALUES
@@ -36,3 +47,4 @@ INSERT INTO lab_editors (display_name, email, site_id, token_sha256, active) VAL
 GRANT SELECT ON lab_editors TO lab_cms_app;
 GRANT SELECT, INSERT ON lab_integrity_alerts TO lab_cms_app;
 GRANT USAGE ON SEQUENCE lab_integrity_alerts_alert_id_seq TO lab_cms_app;
+GRANT SELECT, INSERT, UPDATE ON lab_pages TO lab_cms_app;

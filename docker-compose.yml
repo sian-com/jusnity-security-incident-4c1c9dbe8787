@@ -1,7 +1,7 @@
-name: jusnity-lab-d189-main
+name: jusnity-lab-d189-solution
 
 # 教材用：3つの架空サイト（college・univ・corp）を1つの小さな CMS で更新し、nginx の web が配信する。
-# main は脆弱性のある構成（解答なし）。公開ポートは 127.0.0.1 だけ。
+# solution は多層修正済みの構成。公開ポートは 127.0.0.1 だけ。
 
 services:
   db:
@@ -20,12 +20,15 @@ services:
       timeout: 3s
       retries: 30
 
-  # ページを書き出す CMS（3サイトの公開領域 site_content を読み書きする）
+  # ページを書き出す CMS（3サイトの公開領域 site_content を読み書きする。書き出しは編集者の担当サイトの中だけ）
   cms:
     build: ./cms
     environment:
       DATABASE_URL: postgresql://lab_cms_app:lab_cms_demo_pass@db:5432/lab_cms
       SITES_ROOT: /srv/sites
+      OPS_TOKEN: ops_demo_token
+      INTEGRITY_SCAN_INTERVAL: "5"
+      LINK_ALLOWED_HOSTS: ""
     volumes:
       - site_content:/srv/sites
     depends_on:
