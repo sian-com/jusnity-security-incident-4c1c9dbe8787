@@ -1,0 +1,38 @@
+[
+  {
+    "site": "college",
+    "path": "index.html",
+    "title": "トップページ",
+    "body_html": "<p class=\"lab-id\">LAB-SITE-COLLEGE-TOP</p>\n<p>デモ短期大学の架空のトップページです。</p>\n<ul>\n  <li><a href=\"/college/news/\">お知らせ</a></li>\n  <li><a href=\"/college/distance/\">通信教育課程（デモ）</a></li>\n  <li><a href=\"/univ/\">デモ大学</a></li>\n  <li><a href=\"/corp/\">学校法人デモ学園</a></li>\n</ul>"
+  },
+  {
+    "site": "college",
+    "path": "distance/index.html",
+    "title": "通信教育課程（デモ）",
+    "body_html": "<p class=\"lab-id\">LAB-PAGE-DISTANCE-V1</p>\n<p>通信教育課程（デモ）の案内ページです。教材用の架空の内容で、実在の課程とは関係ありません。</p>\n<p><a href=\"/college/\">トップページへ戻る</a></p>"
+  },
+  {
+    "site": "college",
+    "path": "news/index.html",
+    "title": "お知らせ",
+    "body_html": "<p class=\"lab-id\">LAB-PAGE-COLLEGE-NEWS-V1</p>\n<ul>\n  <li>2026.04.01 オープンキャンパス（デモ）の案内</li>\n</ul>"
+  },
+  {
+    "site": "univ",
+    "path": "index.html",
+    "title": "トップページ",
+    "body_html": "<p class=\"lab-id\">LAB-SITE-UNIV-TOP</p>\n<p>デモ大学の架空のトップページです。</p>\n<p><a href=\"/univ/news/\">NEWS</a></p>"
+  },
+  {
+    "site": "univ",
+    "path": "news/index.html",
+    "title": "NEWS",
+    "body_html": "<p class=\"lab-id\">LAB-PAGE-UNIV-NEWS-V1</p>\n<ul>\n  <li>2026.04.01 入学式（デモ）の案内</li>\n</ul>"
+  },
+  {
+    "site": "corp",
+    "path": "index.html",
+    "title": "トップページ",
+    "body_html": "<p class=\"lab-id\">LAB-SITE-CORP-TOP</p>\n<p>学校法人デモ学園の架空のトップページです。</p>\n<p><a href=\"/college/\">デモ短期大学</a> ／ <a href=\"/univ/\">デモ大学</a></p>"
+  }
+]

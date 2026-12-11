@@ -1,0 +1,59 @@
+name: jusnity-lab-d189-main
+
+# 教材用：3つの架空サイト（college・univ・corp）を1つの小さな CMS で更新し、nginx の web が配信する。
+# main は脆弱性のある構成（解答なし）。公開ポートは 127.0.0.1 だけ。
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: lab_cms
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: demo_pg_root_pass_change_me
+    volumes:
+      - ./db/init.sql:/docker-entrypoint-initdb.d/01_init.sql:ro
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d lab_cms"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # ページを書き出す CMS（3サイトの公開領域 site_content を読み書きする）
+  cms:
+    build: ./cms
+    environment:
+      DATABASE_URL: postgresql://lab_cms_app:lab_cms_demo_pass@db:5432/lab_cms
+      SITES_ROOT: /srv/sites
+    volumes:
+      - site_content:/srv/sites
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - frontend
+      - backend
+    expose:
+      - "8000"
+
+  # 公開の入口：3サイトの静的ページを配信し、/cms/ を CMS へ中継する
+  web:
+    image: nginx:1.27-alpine
+    volumes:
+      - ./web/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - site_content:/srv/sites:ro
+    depends_on:
+      - cms
+    networks:
+      - frontend
+    ports:
+      - "127.0.0.1:${LAB_PORT:-24420}:8080"
+
+networks:
+  frontend:
+  backend:
+    internal: true
+
+volumes:
+  site_content:
